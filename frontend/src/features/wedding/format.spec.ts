@@ -41,8 +41,29 @@ describe('format helpers', () => {
     expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false)
     expect(isSafeHttpUrl('not a url')).toBe(false)
     expect(isSafeImageSrc('/sample-wedding/cover.svg')).toBe(true)
+    expect(isSafeImageSrc('https://cdn.example.com/a.jpg')).toBe(true)
+    // Relative paths are limited to the bundled sample photos.
+    expect(isSafeImageSrc('/missing.jpg')).toBe(false)
+    expect(isSafeImageSrc('/sample-wedding/../api/v1/x')).toBe(false)
+    expect(isSafeImageSrc('/\\evil.example/x.png')).toBe(false)
+    expect(isSafeImageSrc('\\evil.example/x.png')).toBe(false)
+    expect(isSafeImageSrc('/\t/evil.example/x.png')).toBe(false)
+    expect(isSafeImageSrc(decodeURIComponent('/%09/evil.example/x.png'))).toBe(false)
+    expect(isSafeImageSrc('https://cdn.example.com/a b.jpg')).toBe(false)
+    expect(isSafeImageSrc('java\tscript:alert(1)')).toBe(false)
     expect(isSafeImageSrc('//evil.example/x.png')).toBe(false)
     expect(isSafeImageSrc('data:image/svg+xml,<svg onload=alert(1)>')).toBe(false)
+  })
+
+  it('accepts uploaded /media/<uuid>.(jpg|png|webp) paths only', () => {
+    const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    for (const ext of ['jpg', 'png', 'webp']) expect(isSafeImageSrc(`/media/${uuid}.${ext}`)).toBe(true)
+    expect(isSafeImageSrc(`/media/${uuid}.svg`)).toBe(false)
+    expect(isSafeImageSrc(`/media/${uuid}.jpg\n`)).toBe(false)
+    expect(isSafeImageSrc(`/media/${uuid}.jpg?x=1`)).toBe(false)
+    expect(isSafeImageSrc('/media/../api/v1/x.jpg')).toBe(false)
+    expect(isSafeImageSrc('/media/not-a-uuid.jpg')).toBe(false)
+    expect(isSafeImageSrc(`/media/${uuid.toUpperCase()}.jpg`)).toBe(false)
   })
 
   it('builds a map link, falling back to a search when the URL is missing or unsafe', () => {

@@ -54,6 +54,14 @@ const EVENT_LABELS: Record<EventType, Record<WeddingLocale, string>> = {
   ceremony: { en: 'Wedding Ceremony', id: 'Upacara Pernikahan' },
   reception: { en: 'Reception', id: 'Resepsi' },
   other: { en: 'Celebration', id: 'Acara' },
+  party: { en: 'Party', id: 'Pesta' },
+  celebration: { en: 'Celebration', id: 'Perayaan' },
+  session: { en: 'Session', id: 'Sesi' },
+  talk: { en: 'Talk', id: 'Sesi Bicara' },
+  workshop: { en: 'Workshop', id: 'Workshop' },
+  gathering: { en: 'Gathering', id: 'Kumpul Bersama' },
+  prayer: { en: 'Prayer', id: 'Doa Bersama' },
+  dinner: { en: 'Dinner', id: 'Makan Malam' },
 }
 
 export function eventTypeLabel(type: EventType, locale: WeddingLocale = 'en'): string {
@@ -66,6 +74,7 @@ const LABELS = {
     weddingOf: 'The Wedding of',
     saveTheDate: 'Save the Date',
     groom: 'The Groom',
+    couple: 'The Couple',
     bride: 'The Bride',
     viewMap: 'View map',
     venue: 'Venue',
@@ -89,6 +98,7 @@ const LABELS = {
     weddingOf: 'Pernikahan',
     saveTheDate: 'Simpan Tanggalnya',
     groom: 'Mempelai Pria',
+    couple: 'Kedua Mempelai',
     bride: 'Mempelai Wanita',
     viewMap: 'Lihat peta',
     venue: 'Lokasi',
@@ -129,10 +139,37 @@ export function isSafeHttpUrl(value: string | undefined): value is string {
   }
 }
 
-/** Image sources may be http(s) URLs or same-origin absolute paths. */
+/** Control characters, whitespace and backslashes: browsers strip or reinterpret them in URLs. */
+export const UNSAFE_URL_CHARS = /[\x00-\x20\\]/
+
+/** Same-origin image paths are limited to the bundled sample photos. */
+export const SAMPLE_IMAGE_PREFIX = '/sample-wedding/'
+const SAMPLE_IMAGE_PATH = /^\/sample-wedding\/[A-Za-z0-9/_.-]+$/
+/** Couple uploads served by the API (`POST /invitations/{id}/assets` → `/media/<uuid>.<ext>`). */
+export const MEDIA_IMAGE_PATH = /^\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp)$/
+
+function currentOrigin(): string {
+  return typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : 'http://localhost'
+}
+
+/**
+ * Image sources may be http(s) URLs or paths under /sample-wedding/ on this origin.
+ * Rejects control characters, whitespace, backslashes, `..` and anything that
+ * would resolve to another origin (e.g. `//host`).
+ */
 export function isSafeImageSrc(value: string | undefined): value is string {
-  if (!value) return false
-  if (value.startsWith('/') && !value.startsWith('//')) return true
+  if (!value || UNSAFE_URL_CHARS.test(value)) return false
+  if (value.startsWith('/')) {
+    if (MEDIA_IMAGE_PATH.test(value)) return true
+    if (!SAMPLE_IMAGE_PATH.test(value) || value.includes('..')) return false
+    try {
+      const origin = currentOrigin()
+      const url = new URL(value, origin)
+      return url.origin === origin && url.pathname.startsWith(SAMPLE_IMAGE_PREFIX)
+    } catch {
+      return false
+    }
+  }
   return isSafeHttpUrl(value)
 }
 

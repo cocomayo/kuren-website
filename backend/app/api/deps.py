@@ -1,15 +1,16 @@
 """Shared FastAPI dependencies: database session, authentication, CSRF guard."""
 
+import uuid
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.errors import NotAuthenticatedError, PermissionDeniedError
+from app.core.errors import BadRequestError, NotAuthenticatedError, NotFoundError, PermissionDeniedError
 from app.db.session import get_db
-from app.models import User
-from app.services import auth_service
+from app.models import Invitation, User
+from app.services import auth_service, invitation_service
 
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
@@ -53,3 +54,46 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_owned_invitation(invitation_id: str, user: CurrentUser, db: DbSession) -> Invitation:
+    """Authorization: resolve `{invitation_id}` to an invitation the caller owns.
+
+    Missing, malformed and foreign ids all yield the same 404, so ids of other
+    users' invitations cannot be probed.
+    """
+    try:
+        parsed = uuid.UUID(invitation_id)
+    except ValueError:
+        raise NotFoundError("Invitation not found.") from None
+    return invitation_service.get_owned_invitation(db, owner_id=user.id, invitation_id=parsed)
+
+
+OwnedInvitation = Annotated[Invitation, Depends(get_owned_invitation)]
+
+
+def parse_if_match(value: str | None) -> int | None:
+    """`If-Match: "<revision>"` (weak `W/` prefix tolerated). Absent or `*` = no precondition."""
+    if value is None or value.strip() in ("", "*"):
+        return None
+    raw = value.strip()
+    if raw.startswith("W/"):
+        raw = raw[2:]
+    raw = raw.strip('"')
+    if not raw.isdigit() or len(raw) > 12:
+        raise BadRequestError("Invalid If-Match header.")
+    return int(raw)
+
+
+def get_writable_invitation(
+    invitation: OwnedInvitation,
+    db: DbSession,
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
+) -> Invitation:
+    """An owned invitation, locked for this request's write, whose content revision
+    matches the client's `If-Match` (409 `edit_conflict` otherwise)."""
+    invitation_service.lock_for_write(db, invitation, parse_if_match(if_match))
+    return invitation
+
+
+WritableInvitation = Annotated[Invitation, Depends(get_writable_invitation)]

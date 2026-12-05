@@ -3,9 +3,9 @@
  * Right-hand preview: the previewed template (not necessarily the selected one),
  * its family/collection, device sizes, full-screen link and the single select action.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import { sampleWedding } from '@/features/wedding/sampleWedding'
+import { universalDemo } from '@/features/wedding/universalDemo'
 
 import { templatePath } from '../core/registry'
 import type { RenderableTemplate } from '../core/types'
@@ -19,6 +19,7 @@ import SelectTemplateButton from './SelectTemplateButton.vue'
 const props = defineProps<{ template: RenderableTemplate; notice?: string | null }>()
 
 const device = ref<Device>('desktop')
+watch(() => props.template.id, () => { device.value = 'desktop' })
 const path = computed(() => templatePath(props.template.id)!)
 const { t } = useAppLocale()
 const action = computed(() => localizedActions())
@@ -31,8 +32,8 @@ const action = computed(() => localizedActions())
         <p class="text-xs font-medium tracking-wide text-rose-600 uppercase">
           {{ t('previewing') }}<template v-if="template.status === 'draft'"> · {{ t('draft') }}</template> · {{ t('sampleWedding') }}
         </p>
-        <h2 id="preview-heading" tabindex="-1" class="mt-1 text-3xl font-semibold outline-none">{{ template.name }}</h2>
-        <nav :aria-label="t('previewLocation')" class="mt-1 text-sm text-ink-500">
+        <h2 id="preview-heading" tabindex="-1" class="mt-1 text-3xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-purple-700">{{ template.name }}</h2>
+        <nav :aria-label="t('previewPaneLocation')" class="mt-1 text-sm text-ink-700">
           <RouterLink :to="familyRoute(path.family.id)" class="rounded hover:text-ink-900">{{ localizedCatalogText(path.family.id, 'name', path.family.name) }}</RouterLink>
           <span aria-hidden="true"> › </span>
           <RouterLink :to="collectionRoute(path.family.id, path.collection.id)" class="rounded hover:text-ink-900">
@@ -57,7 +58,7 @@ const action = computed(() => localizedActions())
 
     <!-- Fills the remaining height on desktop; a fixed, screen-capped height when stacked. -->
     <div class="h-[min(760px,calc(100svh-7rem))] min-h-[420px] lg:h-auto lg:min-h-0 lg:flex-1">
-      <DevicePreview :content="sampleWedding" :theme-id="template.id" :device="device" :label="`${template.name} ${t('preview').toLowerCase()}`" />
+      <DevicePreview :content="universalDemo" :theme-id="template.id" :device="device" :label="`${template.name} ${t('preview').toLowerCase()}`" />
     </div>
   </section>
 </template>

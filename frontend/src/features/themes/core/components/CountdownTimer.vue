@@ -9,7 +9,7 @@ import { computed } from 'vue'
 import { labels, weddingStart } from '@/features/wedding/format'
 import type { WeddingContent } from '@/features/wedding/types'
 
-import { useCountdown } from '../composables/useCountdown'
+import { useCountdown, prefersReducedMotion } from '../composables/useCountdown'
 
 const props = defineProps<{ content: WeddingContent }>()
 
@@ -19,12 +19,14 @@ const units = computed(() => [
   { key: 'days', value: remaining.value.days, label: t.value.days },
   { key: 'hours', value: remaining.value.hours, label: t.value.hours },
   { key: 'minutes', value: remaining.value.minutes, label: t.value.minutes },
-  { key: 'seconds', value: remaining.value.seconds, label: t.value.seconds },
+  // No ticking seconds for visitors who prefer reduced motion (WCAG 2.2.2).
+  ...(reduceMotion ? [] : [{ key: 'seconds', value: remaining.value.seconds, label: t.value.seconds }]),
 ])
+const reduceMotion = prefersReducedMotion()
 </script>
 
 <template>
-  <div v-if="!remaining.isPast" class="countdown" role="timer" aria-live="off">
+  <div v-if="!remaining.isPast" class="countdown" :data-unit-count="units.length" role="timer" aria-live="off">
     <div v-for="unit in units" :key="unit.key" class="countdown__unit">
       <span class="countdown__value">{{ String(unit.value).padStart(2, '0') }}</span>
       <span class="countdown__label">{{ unit.label }}</span>

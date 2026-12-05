@@ -26,7 +26,7 @@ services:
     build:
       context: ./backend
     restart: unless-stopped
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--proxy-headers"]
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       POSTGRES_HOST: db
@@ -37,8 +37,15 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-memory}
+      MEDIA_ROOT: /app/media
+      # Proxies whose X-Forwarded-For is trusted (never "*"). The Vite dev proxy does not send
+      # X-Forwarded-For, so locally every request is keyed by the frontend container's address.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     volumes:
       - ./backend:/app
+      # Uploaded images live in a named volume, not in the source bind mount.
+      - media_data:/app/media
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
     depends_on:
@@ -52,6 +59,8 @@ services:
     environment:
       # Vite forwards /api/* to the backend over the Docker network.
       VITE_API_PROXY_TARGET: http://backend:8000
+      # File events from the bind mount are unreliable on macOS; poll instead.
+      VITE_USE_POLLING: "1"
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
@@ -62,4 +71,5 @@ services:
 
 volumes:
   postgres_data:
+  media_data:
   frontend_node_modules:
